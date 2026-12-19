@@ -1,0 +1,94 @@
+{
+  "name": "@nyawit/electron",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Nyawit desktop shell (Electron)",
+  "author": "Nyawit",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/prabogo/nyawit.git",
+    "directory": "electron"
+  },
+  "homepage": "https://github.com/prabogo/nyawit/tree/main/electron#readme",
+  "bugs": {
+    "url": "https://github.com/prabogo/nyawit/issues"
+  },
+  "engines": {
+    "node": ">=22",
+    "bun": ">=1.4.2"
+  },
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "node scripts/build.mjs --dir",
+    "dist": "node scripts/build.mjs",
+    "dist:linux": "node scripts/build.mjs --os=linux",
+    "dist:win": "node scripts/build.mjs --os=win",
+    "dist:mac": "node scripts/build.mjs --os=mac",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.nyawit.desktop",
+    "productName": "Nyawit",
+    "executableName": "nyawit",
+    "copyright": "Copyright © Nyawit",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../desktop/dist",
+        "to": "desktop/dist"
+      }
+    ],
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development",
+      "icon": "build/icon.png",
+      "synopsis": "Local end-to-end testing portal",
+      "description": "Nyawit runs Playwright suites locally with an embedded database and a headed browser runner."
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.png"
+    },
+    "dmg": {
+      "title": "${productName} ${version}"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nyawit",
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "overrides": {
+    "tar": "^8.0.2"
+  }
+}

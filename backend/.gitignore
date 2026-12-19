@@ -1,0 +1,8 @@
+node_modules
+*.log
+.env
+.env.*
+!.env.example
+
+# `Dockerfile`, `.dockerignore` and `tests/` are deliberately NOT ignored: they
+# are source the image build and the test suite depend on.

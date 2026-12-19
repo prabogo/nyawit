@@ -1,0 +1,34 @@
+{
+  "name": "@nyawit/runner",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Executes one Playwright spec from a generated workspace and returns its report",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/prabogo/nyawit.git",
+    "directory": "runner"
+  },
+  "homepage": "https://github.com/prabogo/nyawit/tree/main/runner#readme",
+  "bugs": {
+    "url": "https://github.com/prabogo/nyawit/issues"
+  },
+  "engines": {
+    "node": ">=22",
+    "bun": ">=1.4.2"
+  },
+  "type": "module",
+  "module": "server.ts",
+  "scripts": {
+    "start": "bun server.ts",
+    "dev": "bun --watch server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@playwright/test": "1.66.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.2",
+    "typescript": "^5.9.3"
+  }
+}

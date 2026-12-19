@@ -1,0 +1,27 @@
+services:
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      - TEST_DATABASE_URL=postgres://nyawit:nyawit@127.0.0.1:5432/nyawit_test
+    network_mode: host
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: docker.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    environment:
+      POSTGRES_USER: nyawit
+      POSTGRES_PASSWORD: nyawit
+      POSTGRES_DB: nyawit_test
+    network_mode: host
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nyawit -d nyawit_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10

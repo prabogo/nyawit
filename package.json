@@ -1,0 +1,30 @@
+{
+  "name": "@nyawit/nyawit",
+  "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/prabogo/nyawit.git"
+  },
+  "homepage": "https://github.com/prabogo/nyawit#readme",
+  "bugs": {
+    "url": "https://github.com/prabogo/nyawit/issues"
+  },
+  "engines": {
+    "node": ">=22",
+    "bun": ">=1.4.2"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@types/bun": "^1.4.2",
+    "eslint": "^9",
+    "globals": "^16",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8"
+  },
+  "packageManager": "bun@1.4.2"
+}

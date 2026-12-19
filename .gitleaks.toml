@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Example Authentik endpoint URLs"
+regexes = [
+  '''^[0-9]+/application/o/[a-z0-9-]+/jwks/$''',
+]

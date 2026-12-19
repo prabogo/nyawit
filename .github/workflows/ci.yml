@@ -1,0 +1,315 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUN_VERSION: 1.4.2
+  NODE_VERSION: "22"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: |
+          bun install --frozen-lockfile
+          (cd backend && bun install --frozen-lockfile)
+          (cd frontend && bun install --frozen-lockfile)
+          (cd runner && bun install --frozen-lockfile)
+          (cd desktop/db && bun install --frozen-lockfile)
+
+      - name: Lint frontend
+        working-directory: frontend
+        run: bun run lint
+
+      - name: Lint packages
+        run: bun run lint
+
+      - name: Lint shell scripts
+        run: |
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y shellcheck
+          fi
+          shellcheck scripts/*.sh
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: |
+          bun install --frozen-lockfile
+          (cd backend && bun install --frozen-lockfile)
+          (cd frontend && bun install --frozen-lockfile)
+          (cd runner && bun install --frozen-lockfile)
+          (cd desktop/db && bun install --frozen-lockfile)
+
+      - name: Typecheck backend
+        working-directory: backend
+        run: bunx tsc --noEmit
+
+      - name: Generate frontend route types
+        working-directory: frontend
+        run: bunx next typegen
+
+      - name: Typecheck frontend
+        working-directory: frontend
+        run: bunx tsc --noEmit
+
+      - name: Typecheck runner
+        working-directory: runner
+        run: bunx tsc --noEmit
+
+      - name: Typecheck desktop
+        run: bunx tsc --noEmit -p desktop/tsconfig.json
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: nyawit
+          POSTGRES_PASSWORD: nyawit
+          POSTGRES_DB: nyawit_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nyawit -d nyawit_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://nyawit:nyawit@127.0.0.1:5432/nyawit_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: |
+          (cd backend && bun install --frozen-lockfile)
+          (cd frontend && bun install --frozen-lockfile)
+          (cd runner && bun install --frozen-lockfile)
+          (cd desktop/db && bun install --frozen-lockfile)
+
+      - name: Install Electron dependencies
+        working-directory: electron
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: npm ci --ignore-scripts
+
+      - name: Run backend tests
+        working-directory: backend
+        run: bun test
+
+      - name: Run frontend tests
+        working-directory: frontend
+        run: bun test
+
+      - name: Run runner tests
+        working-directory: runner
+        run: bun test
+
+      - name: Run desktop database tests
+        working-directory: desktop/db
+        run: bun test
+
+      - name: Verify PGlite migrations
+        working-directory: desktop/db
+        run: bun run verify
+
+      - name: Run Electron tests
+        working-directory: electron
+        run: bun test
+
+  build:
+    name: Build frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: bun install --frozen-lockfile
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_BACKEND_URL: http://localhost:8080
+        run: |
+          bunx next typegen
+          bun run build
+
+  docker:
+    name: Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AUTHENTIK_SECRET_KEY: ci-authentik-secret
+      AUTH_SECRET: ci-auth-secret
+      DB_PASSWORD: ci-db-password
+      IMAGE_TAG: ci
+      OIDC_CLIENT_ID: ci-client-id
+      OIDC_CLIENT_SECRET: ci-client-secret
+      OIDC_ISSUER: http://localhost:9000/application/o/nyawit/
+      PG_PASS: ci-pg-password
+      RUNNER_TOKEN: ci-runner-token
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Validate Compose configuration
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+          docker compose -f docker-compose.authentik.yml config --quiet
+
+      - name: Build application images
+        run: docker compose -f docker-compose.yml build backend frontend runner
+
+      - name: Smoke test runner image
+        run: |
+          docker run -d --name nyawit-runner-smoke \
+            -e RUNNER_TOKEN="${RUNNER_TOKEN}" \
+            -e LIVE_ENABLED=false \
+            -p 18090:8090 \
+            nyawit/runner:ci
+          trap 'docker rm -f nyawit-runner-smoke >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18090/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs nyawit-runner-smoke
+          exit 1
+
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
+
+      - name: Scan for secrets and misconfigurations
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret,misconfig
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Audit dependencies
+        run: |
+          status=0
+          for dir in . backend frontend runner desktop/db; do
+            echo "::group::bun audit ($dir)"
+            (cd "$dir" && bun audit --audit-level=high) || status=1
+            echo "::endgroup::"
+          done
+          echo "::group::npm audit (electron)"
+          (cd electron && npm audit --audit-level=high) || status=1
+          echo "::endgroup::"
+          exit "$status"

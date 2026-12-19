@@ -1,0 +1,145 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+#
+# Bootstrap Nyawit inside Authentik.
+#
+# Mounted read-only at /blueprints/nyawit and applied automatically by the
+# worker. On first boot this creates:
+#
+#   * the `nyawit-admins` group (users added here get API admin rights)
+#   * the default portal user, added to that group so the portal is usable
+#     immediately after `make up`
+#   * the Nyawit OAuth2/OpenID provider (confidential client, PKCE)
+#   * the application that links the two
+#
+# The default authorization flow (`default-provider-authorization-implicit-consent`)
+# and invalidation flow are referenced by slug, so no extra flows are needed.
+#
+# Values are read from the environment of the authentik-server/worker containers,
+# which take them from the root .env:
+#
+#   OIDC_CLIENT_ID         -> provider client_id
+#   OIDC_CLIENT_SECRET     -> provider client_secret
+#   PUBLIC_FRONTEND_URL    -> allowed redirect URI
+#   PORTAL_USER            -> seeded username
+#   PORTAL_USER_NAME       -> seeded display name
+#   PORTAL_USER_EMAIL      -> seeded email
+#   PORTAL_USER_PASSWORD   -> seeded password
+---
+version: 1
+metadata:
+  name: NYAWIT Test - Bootstrap
+  labels:
+    blueprints.goauthentik.io/description: >
+      Creates the Nyawit application, its OAuth2/OpenID provider, the
+      nyawit-admins group and the default portal user. Idempotent; re-applied
+      when this file changes, or explicitly with `make apply-blueprint`.
+context:
+  app_name: NYAWIT Test
+  app_slug: nyawit
+  provider_name: NYAWIT Test OAuth2
+  admin_group: nyawit-admins
+  portal_user: !Env [PORTAL_USER, "qa"]
+  portal_user_name: !Env [PORTAL_USER_NAME, "QA"]
+  portal_user_email: !Env [PORTAL_USER_EMAIL, "qa@nyawit.local"]
+  portal_user_password: !Env [PORTAL_USER_PASSWORD, "nyawit"]
+  client_id: !Env OIDC_CLIENT_ID
+  client_secret: !Env OIDC_CLIENT_SECRET
+  frontend_url: !Env [PUBLIC_FRONTEND_URL, "http://localhost:3000"]
+entries:
+  # --- Admin group ---------------------------------------------------------
+  # Membership here grants the `groups` claim value the API treats as admin.
+  - model: authentik_core.group
+    id: admin-group
+    state: present
+    identifiers:
+      name: !Context admin_group
+    attrs:
+      is_superuser: false
+
+  # --- Default portal user -------------------------------------------------
+  # `state: present` syncs the password and group membership whenever this
+  # blueprint is applied; run `make apply-blueprint` after changing .env.
+  - model: authentik_core.user
+    id: portal-user
+    state: present
+    identifiers:
+      username: !Context portal_user
+    attrs:
+      name: !Context portal_user_name
+      email: !Context portal_user_email
+      password: !Context portal_user_password
+      is_active: true
+      groups:
+        - !KeyOf admin-group
+
+  # --- OAuth2 / OpenID provider -------------------------------------------
+  - model: authentik_providers_oauth2.oauth2provider
+    id: provider
+    state: present
+    identifiers:
+      name: !Context provider_name
+    attrs:
+      name: !Context provider_name
+      # Confidential client: the secret is exchanged server-side by Auth.js.
+      client_type: confidential
+      client_id: !Context client_id
+      client_secret: !Context client_secret
+      # PKCE is enforced by Auth.js; the code flow is the only one needed.
+      grant_types:
+        - authorization_code
+        - refresh_token
+      # `require_authenticated` service accounts are not used here.
+      authorization_flow: !Find
+        - authentik_flows.flow
+        - - slug
+          - default-provider-authorization-implicit-consent
+      invalidation_flow: !Find
+        - authentik_flows.flow
+        - - slug
+          - default-provider-invalidation-flow
+      # `profile` gives us `groups` and `name`; `email` gives the address.
+      property_mappings: !Enumerate
+        - - openid
+          - email
+          - profile
+        - SEQ
+        - !Find
+          - authentik_providers_oauth2.scopemapping
+          - - managed
+            - !Format
+              - goauthentik.io/providers/oauth2/scope-%s
+              - !Value 0
+      # Sign asymmetrically (RS256) with the certificate Authentik provisions on
+      # first boot. Without it the provider falls back to HS256, publishes an
+      # EMPTY JWKS document and hands resource servers no way to verify tokens.
+      signing_key: !Find
+        - authentik_crypto.certificatekeypair
+        - - name
+          - authentik Self-signed Certificate
+      redirect_uris:
+        - matching_mode: strict
+          url: !Format
+            - "%s/api/auth/callback/oidc"
+            - !Context frontend_url
+      # Where Authentik returns the browser after RP-initiated logout.
+      logout_uri: !Format
+        - "%s/login"
+        - !Context frontend_url
+      logout_method: backchannel
+      # Stabilises `sub` across username/email changes.
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+
+  # --- Application ---------------------------------------------------------
+  - model: authentik_core.application
+    id: application
+    state: present
+    identifiers:
+      slug: !Context app_slug
+    attrs:
+      name: !Context app_name
+      slug: !Context app_slug
+      provider: !KeyOf provider
+      meta_description: Quality assurance portal
+      meta_publisher: Nyawit
+      policy_engine_mode: any

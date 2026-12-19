@@ -1,0 +1,152 @@
+name: nyawit-authentik
+
+x-authentik-env: &authentik-env
+  AUTHENTIK_REDIS__HOST: authentik-redis
+  AUTHENTIK_POSTGRESQL__HOST: authentik-postgresql
+  AUTHENTIK_POSTGRESQL__USER: ${PG_USER:-authentik}
+  AUTHENTIK_POSTGRESQL__NAME: ${PG_DB:-authentik}
+  AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS:?set PG_PASS in .env}
+  AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?set AUTHENTIK_SECRET_KEY in .env}
+  # Must match OIDC_ISSUER (minus the /application/o/<slug>/ suffix).
+  AUTHENTIK_WEB__BASE_URL: ${AUTHENTIK_BASE_URL:-http://localhost:9000}
+  AUTHENTIK_LOG_LEVEL: ${AUTHENTIK_LOG_LEVEL:-info}
+  AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+  AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+  AUTHENTIK_COOKIE_DOMAIN: ${AUTHENTIK_COOKIE_DOMAIN:-localhost}
+
+  # Consumed by blueprints/nyawit.yaml; change in .env and `make restart` to re-apply.
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?set OIDC_CLIENT_ID in .env}
+  OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?set OIDC_CLIENT_SECRET in .env}
+  PUBLIC_FRONTEND_URL: ${PUBLIC_FRONTEND_URL:-http://localhost:3000}
+
+  # Seeded portal login, so the first `make up` needs no Authentik clicking.
+  PORTAL_USER: ${PORTAL_USER:-user}
+  PORTAL_USER_NAME: ${PORTAL_USER_NAME:-User}
+  PORTAL_USER_EMAIL: ${PORTAL_USER_EMAIL:-user@nyawit.local}
+  PORTAL_USER_PASSWORD: ${PORTAL_USER_PASSWORD:-nyawit}
+
+services:
+  authentik-postgresql:
+    image: docker.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    container_name: authentik-postgresql
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PG_DB:-authentik}
+      POSTGRES_USER: ${PG_USER:-authentik}
+      POSTGRES_PASSWORD: ${PG_PASS:?set PG_PASS in .env}
+    volumes:
+      - authentik-database:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - authentik
+
+  authentik-redis:
+    image: docker.io/library/redis:alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    container_name: authentik-redis
+    restart: unless-stopped
+    command: --save 60 1 --loglevel warning
+    volumes:
+      - authentik-redis:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - redis-cli ping | grep PONG
+      interval: 30s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    networks:
+      - authentik
+
+  authentik-server:
+    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server}:${AUTHENTIK_TAG:-2026.8.3}
+    container_name: authentik-server
+    restart: unless-stopped
+    command: server
+    environment:
+      <<: *authentik-env
+    volumes:
+      - authentik-data:/data
+      - ./blueprints:/blueprints/nyawit:ro
+    ports:
+      # Host port is for the browser; server-to-server calls use the compose network.
+      - "${COMPOSE_PORT_HTTP:-9000}:9000"
+      - "${COMPOSE_PORT_HTTPS:-9443}:9443"
+    depends_on:
+      authentik-postgresql:
+        condition: service_healthy
+      authentik-redis:
+        condition: service_healthy
+    networks:
+      - authentik
+      - nyawit
+    healthcheck:
+      # The image ships no curl/wget; python3 is the only HTTP client available.
+      test:
+        - CMD-SHELL
+        - >-
+          python3 -c "import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:9000/-/health/live/', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  authentik-worker:
+    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server}:${AUTHENTIK_TAG:-2026.8.3}
+    container_name: authentik-worker
+    restart: unless-stopped
+    command: worker
+    environment:
+      <<: *authentik-env
+      # Automated install: creates akadmin (skipping the OOBE).
+      AUTHENTIK_BOOTSTRAP_PASSWORD: ${AUTHENTIK_BOOTSTRAP_PASSWORD:-}
+      AUTHENTIK_BOOTSTRAP_TOKEN: ${AUTHENTIK_BOOTSTRAP_TOKEN:-}
+      AUTHENTIK_BOOTSTRAP_EMAIL: ${AUTHENTIK_BOOTSTRAP_EMAIL:-admin@nyawit.local}
+    volumes:
+      - authentik-data:/data
+      - ./blueprints:/blueprints/nyawit:ro
+      # Only needed for automatic outpost deployment; removable.
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      authentik-postgresql:
+        condition: service_healthy
+      authentik-redis:
+        condition: service_healthy
+    networks:
+      - authentik
+    healthcheck:
+      # `ready` verifies DB, cache and task queue; `live` does not.
+      test:
+        - CMD-SHELL
+        - >-
+          python3 -c "import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:9000/-/health/ready/', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+volumes:
+  authentik-database:
+    name: nyawit-authentik-database
+  authentik-redis:
+    name: nyawit-authentik-redis
+  authentik-data:
+    name: nyawit-authentik-data
+
+networks:
+  authentik:
+    name: nyawit-authentik
+    driver: bridge
+  # Created once by `make network` and shared with docker-compose.yml.
+  nyawit:
+    name: ${COMPOSE_NETWORK:-nyawit}
+    external: true

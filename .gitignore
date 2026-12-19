@@ -1,0 +1,33 @@
+# --- Local secrets & build output --------------------------------------------
+.env
+.env.authentik
+!.env.example
+!.env.authentik.example
+
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+.next/
+frontend/.next/
+frontend/out/
+backend/dist/
+coverage
+
+# --- Desktop bundle / Electron build output ----------------------------------
+desktop/dist/
+electron/release/
+
+# --- Authentik runtime state (bind mounts) -----------------------------------
+data/
+certs/
+custom-templates/
+
+# --- Tooling / editor --------------------------------------------------------
+.DS_Store
+*.log
+*.tsbuildinfo
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

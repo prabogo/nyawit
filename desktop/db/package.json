@@ -1,0 +1,34 @@
+{
+  "name": "@nyawit/desktop-db",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Embedded PGlite server for the Nyawit desktop build",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/prabogo/nyawit.git",
+    "directory": "desktop/db"
+  },
+  "homepage": "https://github.com/prabogo/nyawit/tree/main/desktop/db#readme",
+  "bugs": {
+    "url": "https://github.com/prabogo/nyawit/issues"
+  },
+  "engines": {
+    "node": ">=22",
+    "bun": ">=1.4.2"
+  },
+  "type": "module",
+  "module": "server.ts",
+  "scripts": {
+    "start": "bun server.ts",
+    "verify": "bun verify.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.2",
+    "typescript": "^5.9.3"
+  }
+}

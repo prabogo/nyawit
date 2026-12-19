@@ -1,0 +1,19 @@
+node_modules
+.next
+out
+build
+
+# Local env files (production values are injected by Docker)
+.env
+.env.*
+!.env.example
+
+# Tooling / editor noise
+.git
+.github
+.gitignore
+Dockerfile
+docker-compose*.yml
+README.md
+*.log
+.DS_Store

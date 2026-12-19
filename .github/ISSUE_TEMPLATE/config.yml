@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/prabogo/nyawit/security/advisories/new
+    about: Please report security vulnerabilities privately instead of opening a public issue.
+  - name: Contributing guide
+    url: https://github.com/prabogo/nyawit/blob/main/CONTRIBUTING.md
+    about: Read the development setup and pull request guidelines before contributing.
