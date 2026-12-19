@@ -33,7 +33,7 @@
     "ajv-formats": "^3.0.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.2",
+    "@types/bun": "^1.4.5",
     "typescript": "^5.9.3"
   },
   "overrides": {
