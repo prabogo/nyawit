@@ -12,9 +12,11 @@ import { diffContractArtifacts } from "../src/lib/contract-diff";
 import { createMockupApp, mockupHeaders } from "../src/lib/mockup-app";
 import {
   blueprintKindForBuilder,
+  mockupSubject,
   operationForSpec,
   operationSubject,
   parseOperationSubject,
+  parseUiSubject,
   selectorsForScenario,
   specSurfaceForMetadata,
   uiSubject,
@@ -77,6 +79,9 @@ function contract(overrides: Partial<Contract> = {}): Contract {
     warnings: [],
     reviewUrl: "http://localhost:3000/dashboard/review/contracts/contract_1",
     mockupUrl: null,
+    latestSignoff: null,
+    previousRejection: null,
+    usages: [],
     ...overrides,
   };
 }
@@ -94,6 +99,12 @@ const config: ContractConfig = {
 describe("contract model", () => {
   it("builds subjects and parses operations", () => {
     expect(uiSubject("spec_1", "index.html")).toBe("spec:spec_1:index.html");
+    expect(mockupSubject("a".repeat(64))).toBe(`mockup:${"a".repeat(64)}`);
+    expect(parseUiSubject("spec:spec_1:dashboard.html")).toEqual({
+      specId: "spec_1",
+      route: "dashboard.html",
+    });
+    expect(parseUiSubject("mockup:abc")).toBeNull();
     expect(operationSubject("post", "checkout")).toBe("op:POST /checkout");
     expect(parseOperationSubject("op:POST /checkout")).toEqual({
       method: "POST",
@@ -448,6 +459,7 @@ describe("contract gate", () => {
         mockupPublicUrl: config.mockups.publicUrl,
         contracts: {
           getBySubject: async () => contract(),
+          getForUiSpec: async () => contract(),
           validateRun: async () => ({ verdict: "met", violations: [] }),
         },
       },
@@ -464,6 +476,7 @@ describe("contract gate", () => {
         mockupPublicUrl: config.mockups.publicUrl,
         contracts: {
           getBySubject: async () => null,
+          getForUiSpec: async () => null,
           validateRun: async () => ({ verdict: "met", violations: [] }),
         },
       },
@@ -478,6 +491,7 @@ describe("contract gate", () => {
         mockupPublicUrl: config.mockups.publicUrl,
         contracts: {
           getBySubject: async () => staleContract,
+          getForUiSpec: async () => staleContract,
           validateRun: async () => ({ verdict: "met", violations: [] }),
         },
       },
@@ -493,6 +507,7 @@ describe("contract gate", () => {
         mockupPublicUrl: config.mockups.publicUrl,
         contracts: {
           getBySubject: async () => contract(),
+          getForUiSpec: async () => contract(),
           validateRun: async () => ({
             verdict: "contract_violation" as const,
             violations: [
@@ -515,13 +530,14 @@ describe("contract gate", () => {
 
     const uiSpec = {
       ...spec,
-      metadata: { builder: "ui-scenario", scenario: [] },
+      metadata: { builder: "ui-scenario", scenario: [], route: "dashboard.html" },
     } satisfies Spec;
     const rehearsal = await evaluateContractGate(
       {
         mockupPublicUrl: config.mockups.publicUrl,
         contracts: {
           getBySubject: async () => null,
+          getForUiSpec: async () => null,
           validateRun: async () => ({ verdict: "met", violations: [] }),
         },
       },
@@ -529,5 +545,40 @@ describe("contract gate", () => {
       { ...run, baseUrl: `${config.mockups.publicUrl}/${"f".repeat(64)}/` },
     );
     expect(rehearsal.verdict).toBe("rehearsal");
+
+    const uiContract = contract({
+      id: "contract_ui",
+      kind: "ui-mockup",
+      subject: `mockup:${"b".repeat(64)}`,
+      digest: "b".repeat(64),
+      artifactRef: "b".repeat(64),
+      manifest: {
+        name: "ui",
+        routes: [{ path: "dashboard.html" }],
+        viewports: ["desktop"],
+        states: ["empty", "loading", "error"],
+        testIds: [],
+      },
+      usages: [{ specId: "spec_1", route: "dashboard.html" }],
+    });
+    let requestedRoute = "";
+    const shared = await evaluateContractGate(
+      {
+        mockupPublicUrl: config.mockups.publicUrl,
+        contracts: {
+          getBySubject: async () => null,
+          getForUiSpec: async (_specId, route) => {
+            requestedRoute = route;
+            return uiContract;
+          },
+          validateRun: async () => ({ verdict: "met", violations: [] }),
+        },
+      },
+      uiSpec,
+      run,
+    );
+    expect(requestedRoute).toBe("dashboard.html");
+    expect(shared.verdict).toBe("met");
+    expect(shared.contracts[0]?.id).toBe("contract_ui");
   });
 });

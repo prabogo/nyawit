@@ -3,6 +3,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 import { createPortalMcpServer } from "../src/lib/mcp-server";
+import type { ContractService } from "../src/lib/contract-service";
+import type { Contract } from "../src/lib/contract-model";
 import type { SuiteStoreApi } from "../src/lib/suite-store";
 import type { E2eFlowStoreApi } from "../src/lib/e2e-flow-store";
 import type { RunService } from "../src/lib/run-service";
@@ -810,6 +812,61 @@ describe("MCP verify_change tool", () => {
       const result = await call(client, "verify_change", { specs: [spec.id] });
       expect(result.isError).toBe(true);
       expect(textOf(result)).toContain("Test cycles are not configured");
+    });
+  });
+});
+
+describe("MCP contract tools", () => {
+  it("returns rejection notes and carries them to the next contract", async () => {
+    const rejection = {
+      id: "signoff_rejected",
+      decision: "rejected" as const,
+      comment: "Add the error state before uploading again.",
+      reviewerSub: "human-1",
+      reviewerName: "Reviewer",
+      createdAt: "2026-01-01T00:05:00.000Z",
+    };
+    const rejected = {
+      id: "contract_rejected",
+      kind: "api-schema",
+      subject: "op:POST /checkout",
+      status: "rejected",
+      latestSignoff: rejection,
+      previousRejection: null,
+    } as unknown as Contract;
+    const created = {
+      id: "contract_next",
+      kind: "api-schema",
+      subject: "op:POST /checkout",
+      status: "draft",
+      supersedesId: rejected.id,
+      latestSignoff: null,
+      previousRejection: rejection,
+    } as unknown as Contract;
+    const contracts = {
+      create: async () => [created],
+      get: async (id: string) => {
+        if (id === rejected.id) return rejected;
+        if (id === created.id) return created;
+        return null;
+      },
+      list: async () => [rejected],
+    } as unknown as ContractService;
+
+    await withClient({ contracts }, async (client) => {
+      const got = await call(client, "get_contract", { contract: rejected.id });
+      expect(jsonOf(got).latestSignoff).toEqual(rejection);
+
+      const listed = await call(client, "list_contracts", { status: "rejected" });
+      expect(textOf(listed)).toContain("Add the error state before uploading again.");
+
+      const next = await call(client, "create_contract", {
+        kind: "api-schema",
+        subject: "op:POST /checkout",
+        artifact: { operation: "POST /checkout", responses: { "200": { type: "object" } } },
+      });
+      expect(jsonOf(next).supersedesId).toBe(rejected.id);
+      expect(jsonOf(next).previousRejection).toEqual(rejection);
     });
   });
 });

@@ -8,7 +8,9 @@ import {
 import { formatBytes } from "@/lib/format";
 import { requirePortalSession } from "@/server/session";
 import { Card as UiCard, CardBody, CardHeader, CardTitle, Input } from "@/components/ui";
+import { CopyButton } from "@/components/copy-button";
 import { FileDropInput } from "@/components/file-drop-input";
+import { UploadIcon } from "@/components/icons";
 import { Field } from "@/components/management";
 import { SubmitButton, SubmitTextButton } from "@/components/submit-button";
 import { PortalPageShell } from "@/components/suite-page";
@@ -49,20 +51,42 @@ export default async function AssetsPage({
           </CardTitle>
         </CardHeader>
         <CardBody>
-          <form action={uploadAssetAction} className="space-y-4">
+          <form action={uploadAssetAction} className="space-y-5">
             <input type="hidden" name="redirectTo" value="/dashboard/assets" />
             <FileDropInput name="file" required />
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-              <Field label="Display name" hint="Defaults to the file name.">
-                <Input name="name" placeholder="Name" className="mt-1.5" />
-              </Field>
-              <SubmitButton pendingLabel="Uploading…" className="w-full sm:w-auto">
-                Upload
-              </SubmitButton>
-            </div>
+            <Field label="Display name" hint="Defaults to the file name.">
+              <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                <div className="min-w-0 flex-1">
+                  <Input name="name" placeholder="Name" />
+                </div>
+                <SubmitButton
+                  pendingLabel="Uploading…"
+                  className="h-9 shrink-0 px-5"
+                  leftIcon={<UploadIcon className="h-4 w-4" />}
+                >
+                  Upload
+                </SubmitButton>
+              </div>
+            </Field>
           </form>
         </CardBody>
       </UiCard>
+
+      <div className="mt-6 rounded-xl border border-info-200 bg-info-50 px-4 py-3 text-xs leading-5 text-info-900 dark:border-info-900/60 dark:bg-info-900/20 dark:text-info-100">
+        <p className="font-semibold">Using a file in a Playwright spec</p>
+        <p className="mt-1">
+          In the scenario builder, add an <strong>Upload file</strong> step and pick
+          the file from this library. In a hand-written spec, copy the file&apos;s{" "}
+          <strong>ID</strong> from the ID column below and pass it to{" "}
+          <code className="font-mono">qa.uploadAsset</code>:
+        </p>
+        <pre className="mt-2 overflow-x-auto rounded-lg bg-info-100 px-3 py-2 font-mono text-[11px] leading-4 text-info-900 dark:bg-info-900/30 dark:text-info-100">
+          {`import { test, expect } from "../qa/fixture"\n\ntest("uploads a file", async ({ qa }) => {\n  await qa.uploadAsset('input[type="file"]', "asset_...")\n})`}
+        </pre>
+        <p className="mt-2">
+          Only files referenced by a spec are copied into that run&apos;s workspace.
+        </p>
+      </div>
 
       <UiCard variant="filled" className="mt-8">
         <CardHeader>
@@ -85,6 +109,7 @@ export default async function AssetsPage({
                 <thead className="text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
                   <tr>
                     <th className="py-2 pr-4">Name</th>
+                    <th className="py-2 pr-4">ID</th>
                     <th className="py-2 pr-4">File</th>
                     <th className="py-2 pr-4">Type</th>
                     <th className="py-2 pr-4">Size</th>
@@ -97,6 +122,17 @@ export default async function AssetsPage({
                     <tr key={asset.id}>
                       <td className="py-2 pr-4 font-medium text-neutral-900 dark:text-neutral-100">
                         {asset.name}
+                      </td>
+                      <td className="py-2 pr-4">
+                        <div className="flex items-center gap-1.5">
+                          <code
+                            title={asset.id}
+                            className="max-w-[10rem] truncate font-mono text-xs text-neutral-500 dark:text-neutral-400"
+                          >
+                            {asset.id}
+                          </code>
+                          <CopyButton value={asset.id} label="Copy ID" />
+                        </div>
                       </td>
                       <td className="py-2 pr-4 font-mono text-xs text-neutral-500 dark:text-neutral-400">
                         {asset.fileName}

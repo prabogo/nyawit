@@ -41,6 +41,7 @@ services:
       - assets:/data/assets
       - evidence:/data/evidence
       - screenshots:/data/screenshots
+      - mockups:/data/mockups
     networks:
       - nyawit
     restart: "no"
@@ -149,6 +150,7 @@ services:
       - assets:/data/assets
       - evidence:/data/evidence
       - screenshots:/data/screenshots
+      - mockups:/data/mockups
     healthcheck:
       test:
         - CMD

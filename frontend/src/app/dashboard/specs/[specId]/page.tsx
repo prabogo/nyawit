@@ -453,8 +453,15 @@ export default async function SpecPage({
                         href={`/dashboard/review/contracts/${encodeURIComponent(contract.id)}`}
                         className="font-mono text-xs font-medium text-primary-700 hover:underline dark:text-primary-300"
                       >
-                        {contract.subject}
+                        {contract.kind === "ui-mockup" && contract.manifest?.name
+                          ? contract.manifest.name
+                          : contract.subject}
                       </Link>
+                      {contract.kind === "ui-mockup" && contract.manifest?.name ? (
+                        <div className="mt-1 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+                          {contract.subject}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="px-2 py-3 text-xs">
                       {CONTRACT_KIND_LABELS[contract.kind]}

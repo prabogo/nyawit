@@ -107,9 +107,9 @@ DELETE /api/e2e-flows/runs/:id              delete a run
 
 GET    /api/contracts                       list contracts (?kind=&status=&subject=&limit=)
 POST   /api/contracts                       create a draft contract (mockup zip or schema)
-GET    /api/contracts/:id                   one contract with shots and subject history
-GET    /api/contracts/:id/diff              classify changes vs the previous approved (?against=)
-POST   /api/contracts/:id/request-review    move a draft contract into review
+GET    /api/contracts/:id                   one contract with shots, subject history and latest decision/rejection note
+GET    /api/contracts/:id/diff              classify changes vs the superseded or previous approved (?against=)
+POST   /api/contracts/:id/request-review    move a draft contract into review (idempotent in review/approved)
 POST   /api/contracts/:id/approve           approve a contract (human browser session only)
 POST   /api/contracts/:id/reject            reject a contract with a comment (human session only)
 POST   /api/contracts/:id/validate          retroactively validate stored runs ({ limit?, runIds? })
@@ -146,10 +146,15 @@ superseding a sign-off requires a human browser session: an API token gets
 `403` (`api_token_not_allowed`). Deleting a signed-off run answers `409`. See
 [`evidence.md`](evidence.md).
 
+UI mockup contracts are shared by bundle digest (`subject: mockup:<digest>`);
+creating the same zip for several specs returns the same contract and records each
+spec/route usage in `usages`, so one approval covers all of them.
 Contract approval and rejection require a human browser session: an API token gets
 `403` (`api_token_not_allowed`). Only an `in_review` contract can be approved or
 rejected (`409` otherwise), and approving a `passed` run answers `422` when
-`CONTRACTS_ENFORCE=enforce` and the spec's contract gate is not met. See
+`CONTRACTS_ENFORCE=enforce` and the spec's contract gate is not met. Contract
+responses include the latest decision summary (`latestSignoff`) and, when this
+revision supersedes a rejected contract, that note as `previousRejection`. See
 [`contracts.md`](contracts.md).
 
 Spec flake score is `failed / (passed + failed)` over the most recent N decided

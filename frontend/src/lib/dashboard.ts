@@ -4,6 +4,8 @@ import type {
   SpecRef,
 } from "./backend";
 import type { E2eFlowRef, E2eFlowRunRef } from "./flow-api";
+import type { Contract } from "./contracts-api";
+import { contractQueueGroups } from "./contracts";
 import {
   groupCyclesForReview,
   REVIEW_BUCKET_LABELS,
@@ -436,8 +438,10 @@ export type DashboardSurface = {
   lastStatus: string | null;
 };
 
+export type DashboardReviewBucket = TestCycleReviewBucket | "contracts";
+
 export type DashboardReviewGroup = {
-  bucket: TestCycleReviewBucket;
+  bucket: DashboardReviewBucket;
   label: string;
   count: number;
   href: string;
@@ -450,13 +454,27 @@ export type DashboardReviewQueue = {
 
 export function buildReviewQueue(
   cycles: readonly TestCycle[],
+  contracts: readonly Contract[] = [],
 ): DashboardReviewQueue {
-  const groups = groupCyclesForReview(cycles).map((group) => ({
-    bucket: group.bucket,
-    label: REVIEW_BUCKET_LABELS[group.bucket],
-    count: group.cycles.length,
-    href: "/dashboard/review",
-  }));
+  const awaitingContracts = contractQueueGroups(contracts).awaitingReview.length;
+  const groups: DashboardReviewGroup[] = [
+    ...(awaitingContracts > 0
+      ? [
+          {
+            bucket: "contracts" as const,
+            label: "Contracts awaiting review",
+            count: awaitingContracts,
+            href: "/dashboard/review",
+          },
+        ]
+      : []),
+    ...groupCyclesForReview(cycles).map((group) => ({
+      bucket: group.bucket,
+      label: REVIEW_BUCKET_LABELS[group.bucket],
+      count: group.cycles.length,
+      href: "/dashboard/review",
+    })),
+  ];
 
   return {
     total: groups.reduce((total, group) => total + group.count, 0),
@@ -471,6 +489,7 @@ export type DashboardInput = {
   flows: readonly E2eFlowRef[];
   flowRuns: readonly E2eFlowRunRef[];
   testCycles?: readonly TestCycle[];
+  contracts?: readonly Contract[];
   runnerConfigured: boolean;
   now?: Date;
 };
@@ -594,7 +613,7 @@ export function buildDashboard(input: DashboardInput): DashboardSnapshot {
       .at(-1) ?? null;
 
   const testCycles = input.testCycles ?? [];
-  const review = buildReviewQueue(testCycles);
+  const review = buildReviewQueue(testCycles, input.contracts ?? []);
   const staleCycles = testCycles.filter((cycle) => cycle.status === "stale").length;
   const awaitingSignoff = testCycles.filter(
     (cycle) => cycle.status === "complete" && !cycle.signedOff,

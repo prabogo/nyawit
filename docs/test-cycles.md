@@ -91,13 +91,14 @@ a human browser-session action and is not exposed over MCP.
 implement green, refactor, restart a stale cycle, or sign off a completed
 cycle's final passing run. Opening a cycle shows the red/green/refactor runs
 side by side, the definition of done, and the actions. The dashboard's **Review queue** block
-mirrors those buckets with a count per action, and **Needs attention** also calls
-out stale cycles and completed cycles awaiting sign-off.
+mirrors those buckets with a count per action plus contracts awaiting review, and
+**Needs attention** also calls out stale cycles and completed cycles awaiting sign-off.
 
 ## Contracts
 
 Before a green run can complete a cycle, the spec's blueprint contract must be
-approved and satisfied. UI specs need an approved `ui-mockup` for the route; API and
+approved and satisfied. UI specs need an approved `ui-mockup` covering the spec's
+route and selectors (a shared bundle approval covers every linked spec); API and
 GraphQL specs need an approved schema for each touched operation and zero contract
 violations over the run's captured HTTP calls. `contract_missing`,
 `contract_stale`, `contract_violation` and `rehearsal` stay distinct verdicts.

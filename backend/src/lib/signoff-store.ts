@@ -129,6 +129,31 @@ export async function latestSignoff(
   return rows[0] ? toSignoff(rows[0]) : null;
 }
 
+export async function latestSignoffsForTargets(
+  db: Database,
+  targetType: SignoffTargetType,
+  targetIds: readonly string[],
+): Promise<Map<string, Signoff>> {
+  const ids = targetIds.filter((id) => typeof id === "string" && id.length > 0);
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const rows = await db<SignoffRow[]>`
+    SELECT DISTINCT ON (signoff.target_id) ${SELECT_COLUMNS(db)}
+    FROM ${SIGN_OFF_SOURCE(db)}
+    WHERE signoff.target_type = ${targetType}
+      AND signoff.target_id IN (
+        SELECT jsonb_array_elements_text(${jsonbParam(ids)}::text::jsonb)
+      )
+    ORDER BY signoff.target_id, signoff.created_at DESC
+  `;
+  const result = new Map<string, Signoff>();
+  for (const row of rows) {
+    result.set(row.target_id, toSignoff(row));
+  }
+  return result;
+}
+
 export async function listSignoffs(
   db: Database,
   filters: { targetType?: string | null; targetId?: string | null; decision?: string | null; limit?: number | null } = {},

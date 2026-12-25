@@ -16,8 +16,16 @@ draft -> in_review -> approved
 
 - Approval is a human browser-session action; API tokens cannot approve or reject.
   Desktop/local auth is treated as a human session.
+- Rejection requires a note, stored as a contract sign-off. Contract reads expose
+  `latestSignoff` (decision, comment, reviewer, timestamp). Uploading a new contract
+  for the same subject and kind, or a new UI bundle for a spec route, links the prior
+  rejected contract with `supersedes_id` and returns its note as
+  `previousRejection`, so the next revision automatically carries the reviewer's
+  feedback.
 - `approved_digest` is pinned at approval and never mutated. Later uploads create a new
-  row and mark the previous approved row `stale`.
+  row. Per-subject contracts mark the previous approved row `stale`; a new shared UI
+  bundle leaves the old bundle approved for specs still attached to it and moves only
+  the specs attached to the new digest.
 - Approval must happen before the implementation run it judges.
 - `provenance: derived` schemas come from captured responses and never satisfy the
   gate until a human explicitly promotes them to `authored` during approval.
@@ -25,6 +33,11 @@ draft -> in_review -> approved
 
 ## UI contracts (`ui-mockup`)
 
+- Shared by bundle digest: the contract subject is `mockup:<digest>`. Uploading the
+  same zip for several specs reuses one contract and records each spec/route usage,
+  so the review queue shows one mockup and approving it approves every spec on that
+  bundle. Uploading a different zip creates a new bundle contract; the spec moves to
+  it while specs still on the old bundle keep using the old one.
 - Artifact: zip of static HTML with root `index.html`, a required
   `nyawit-design.json` manifest, allowlisted extensions, and `states` including
   `empty`, `loading` and `error`.
@@ -50,8 +63,9 @@ draft -> in_review -> approved
 - `[REDACTED]` values are treated as unknown so evidence redaction does not create
   false violations.
 - Contract diffs classify changes as `breaking`, `non-breaking` or `identical`.
-  Breaking changes on an approved contract require explicit re-approval with a
-  recorded reason.
+  By default they compare against the superseded contract, including a rejected
+  revision, or the previously approved contract. Breaking changes on an approved
+  contract require explicit re-approval with a recorded reason.
 
 ## GraphQL contracts (`graphql-schema`)
 

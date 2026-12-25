@@ -397,9 +397,9 @@ Suites, specs, integration runs, the review queue and sign-offs live under the
    specs and flows, quarantined specs, flaky specs, stale test cycles, completed
    cycles awaiting sign-off, specs that have never run. Each line links to the
    page that fixes it.
-3. **Review queue.** Test cycles waiting for a red run, a fix, a refactor or a
-   human decision, grouped by the same buckets as `/dashboard/review`, each with
-   a count and a link to the queue.
+3. **Review queue.** Contracts awaiting review and test cycles waiting for a red
+   run, a fix, a refactor or a human decision, grouped by the same buckets as
+   `/dashboard/review`, each with a count and a link to the queue.
 4. **One row per surface** (Suites, E2E flows): collection counts, a proportional
    outcome bar, pass rate, median duration, last run and how many runs never
    executed.

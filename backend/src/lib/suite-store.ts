@@ -576,7 +576,7 @@ export async function createSpec(
   actor: string | null,
   secrets: SecretService = getDefaultSecretService(),
 ): Promise<Spec> {
-  const id = `cyspec_${crypto.randomUUID()}`;
+  const id = `spec_${crypto.randomUUID()}`;
   const checksum = checksumOf(input.content);
   const size = Buffer.byteLength(input.content, "utf8");
 
@@ -616,7 +616,7 @@ export async function createSpec(
         node_id, spec_id, version, content, checksum, size_bytes, created_by
       )
       VALUES (
-        ${`cyspecver_${crypto.randomUUID()}`},
+        ${`specver_${crypto.randomUUID()}`},
         ${id},
         1,
         ${input.content},
@@ -696,7 +696,7 @@ export async function replaceSpec(
           node_id, spec_id, version, content, checksum, size_bytes, created_by
         )
         SELECT
-          ${`cyspecver_${crypto.randomUUID()}`},
+          ${`specver_${crypto.randomUUID()}`},
           ${specId},
           COALESCE(max(version), 0) + 1,
           ${input.content},
@@ -1235,7 +1235,7 @@ export async function recordRun(
 
   const testPayload = sanitizeJson(
     result.tests.map((test, index) => ({
-      node_id: `cytest_${crypto.randomUUID()}`,
+      node_id: `test_${crypto.randomUUID()}`,
       ordinal: index,
       title: test.title,
       full_title: test.fullTitle,

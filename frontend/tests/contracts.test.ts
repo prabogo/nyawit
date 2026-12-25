@@ -30,6 +30,7 @@ function contract(overrides: Partial<Contract> = {}): Contract {
     status: "in_review",
     provenance: "authored",
     sourceRunId: null,
+    supersedesId: null,
     approvedDigest: null,
     approvedAt: null,
     approvedBy: null,
@@ -39,6 +40,9 @@ function contract(overrides: Partial<Contract> = {}): Contract {
     warnings: [],
     reviewUrl: "",
     mockupUrl: null,
+    latestSignoff: null,
+    previousRejection: null,
+    usages: [],
     ...overrides,
   };
 }
@@ -56,6 +60,11 @@ describe("contract helpers", () => {
   it("selects contracts that belong to a spec", () => {
     const contracts = [
       contract({ id: "ui", subject: "spec:spec_1:index.html" }),
+      contract({
+        id: "shared-ui",
+        subject: `mockup:${"b".repeat(64)}`,
+        usages: [{ specId: "spec_1", route: "index.html" }],
+      }),
       contract({ id: "api", subject: "op:POST /checkout" }),
       contract({ id: "other-spec", subject: "spec:spec_2:index.html" }),
       contract({ id: "other-op", subject: "op:GET /health" }),
@@ -65,7 +74,7 @@ describe("contract helpers", () => {
         id: "spec_1",
         metadata: { builder: "api", operation: "post checkout" },
       }).map((entry) => entry.id),
-    ).toEqual(["ui", "api"]);
+    ).toEqual(["ui", "shared-ui", "api"]);
     expect(
       contractsForSpec(contracts, {
         id: "spec_1",
@@ -74,7 +83,7 @@ describe("contract helpers", () => {
           test: { type: "api", method: "post", url: "/checkout?x=1" },
         },
       }).map((entry) => entry.id),
-    ).toEqual(["ui", "api"]);
+    ).toEqual(["ui", "shared-ui", "api"]);
   });
 
   it("maps status tones and manifest states", () => {

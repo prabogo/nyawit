@@ -1,22 +1,15 @@
-import {
-  routeForSpec,
-  selectorsForScenario,
-  uiSubject,
-} from "./contract-model";
+import { routeForSpec, selectorsForScenario } from "./contract-model";
 import type { ContractService } from "./contract-service";
 
 export async function selectorContractViolation(
-  contracts: Pick<ContractService, "getBySubject"> | undefined,
+  contracts: Pick<ContractService, "getForUiSpec"> | undefined,
   specId: string,
   metadata: Record<string, unknown>,
 ): Promise<string | null> {
   if (!contracts) {
     return null;
   }
-  const contract = await contracts.getBySubject(
-    uiSubject(specId, routeForSpec(metadata)),
-    "ui-mockup",
-  );
+  const contract = await contracts.getForUiSpec(specId, routeForSpec(metadata));
   if (!contract || !contract.manifest) {
     return null;
   }

@@ -19,6 +19,20 @@ export type ContractManifest = {
   testIds: string[];
 };
 
+export type ContractSignoff = {
+  id: string;
+  decision: "approved" | "rejected" | "needs_work";
+  comment: string | null;
+  reviewerSub: string | null;
+  reviewerName: string | null;
+  createdAt: string;
+};
+
+export type ContractUsage = {
+  specId: string;
+  route: string;
+};
+
 export type Contract = {
   id: string;
   kind: ContractKind;
@@ -28,6 +42,7 @@ export type Contract = {
   status: ContractStatus;
   provenance: ContractProvenance;
   sourceRunId: string | null;
+  supersedesId: string | null;
   approvedDigest: string | null;
   approvedAt: string | null;
   approvedBy: string | null;
@@ -37,6 +52,9 @@ export type Contract = {
   warnings: string[];
   reviewUrl: string;
   mockupUrl: string | null;
+  latestSignoff: ContractSignoff | null;
+  previousRejection: ContractSignoff | null;
+  usages: ContractUsage[];
 };
 
 export type ContractDiff = {

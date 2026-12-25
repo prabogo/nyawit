@@ -5,15 +5,19 @@ import {
   getApprovedContract,
   getContractByDigest,
   getContractById,
+  getContractIdForSpec,
   insertContract,
   insertContractEvaluation,
+  latestRejectedContractId,
   listContractEvaluations,
   listContracts,
   listContractShots,
+  listContractUsages,
   listSubjectHistory,
   markSubjectStale,
   previousContract,
   setContractStatus,
+  upsertContractSpec,
 } from "./contract-store";
 import {
   inspectMockupZip,
@@ -27,8 +31,10 @@ import {
 } from "./contract-artifact";
 import {
   mockupDigestFromBaseUrl,
+  mockupSubject,
   operationSubject,
   parseOperationSubject,
+  parseUiSubject,
   routeForSpec,
   selectorsForScenario,
   uiSubject,
@@ -38,6 +44,8 @@ import {
   type ContractKind,
   type ContractShot,
   type ContractProvenance,
+  type ContractSignoff,
+  type ContractUsage,
   type ContractVerdict,
   type ContractViolation,
   type DesignManifest,
@@ -52,8 +60,8 @@ import { validateApiContract, validateGraphqlContract } from "./contract-validat
 import { recordAuditEvent } from "./audit-store";
 import { canonicalJson } from "./evidence";
 import { putObject } from "./object-store";
-import { insertSignoff } from "./signoff-store";
-import type { PolicyCheck, PolicyResult } from "./signoff-model";
+import { insertSignoff, latestSignoffsForTargets } from "./signoff-store";
+import type { PolicyCheck, PolicyResult, Signoff } from "./signoff-model";
 import type { SuiteStoreApi } from "./suite-store";
 import type { Run } from "./suite-model";
 import type { AuthenticatedUser } from "../types";
@@ -79,6 +87,7 @@ export type ContractService = {
   create(input: CreateContractPayload, actor: string | null): Promise<Contract[]>;
   get(id: string): Promise<Contract | null>;
   getBySubject(subject: string, kind: ContractKind): Promise<Contract | null>;
+  getForUiSpec(specId: string, route: string): Promise<Contract | null>;
   list(filters?: { kind?: string | null; status?: string | null; subject?: string | null; limit?: number | null }): Promise<Contract[]>;
   history(subject: string, kind: ContractKind): Promise<Contract[]>;
   requestReview(id: string, actor: string | null): Promise<Contract>;
@@ -124,6 +133,57 @@ export function createContractService(options: ContractServiceOptions): Contract
     return contract;
   }
 
+  function toContractSignoff(signoff: Signoff | null | undefined): ContractSignoff | null {
+    if (!signoff) {
+      return null;
+    }
+    return {
+      id: signoff.id,
+      decision: signoff.decision,
+      comment: signoff.comment,
+      reviewerSub: signoff.reviewerSub,
+      reviewerName: signoff.reviewerName,
+      createdAt: signoff.createdAt,
+    };
+  }
+
+  async function enrichContracts(contracts: Contract[]): Promise<Contract[]> {
+    if (contracts.length === 0) {
+      return contracts;
+    }
+    const ids = [
+      ...new Set(
+        contracts.flatMap((contract) =>
+          contract.supersedesId ? [contract.id, contract.supersedesId] : [contract.id],
+        ),
+      ),
+    ];
+    const signoffs = await latestSignoffsForTargets(db, "contract", ids);
+    const uiIds = contracts
+      .filter((contract) => contract.kind === "ui-mockup")
+      .map((contract) => contract.id);
+    const usages: Map<string, ContractUsage[]> =
+      uiIds.length > 0 ? await listContractUsages(db, uiIds) : new Map<string, ContractUsage[]>();
+    return contracts.map((contract) => {
+      const latest = signoffs.get(contract.id) ?? null;
+      const superseded = contract.supersedesId
+        ? signoffs.get(contract.supersedesId) ?? null
+        : null;
+      return {
+        ...contract,
+        latestSignoff: toContractSignoff(latest),
+        previousRejection:
+          superseded?.decision === "rejected" ? toContractSignoff(superseded) : null,
+        usages: contract.kind === "ui-mockup" ? usages.get(contract.id) ?? [] : [],
+      };
+    });
+  }
+
+  async function requireEnrichedContract(id: string): Promise<Contract> {
+    const contract = await requireContract(id);
+    return (await enrichContracts([contract]))[0]!;
+  }
+
   async function createOne(
     input: {
       kind: ContractKind;
@@ -134,25 +194,38 @@ export function createContractService(options: ContractServiceOptions): Contract
       provenance: ContractProvenance;
       sourceRunId: string | null;
       createdBy: string | null;
+      supersedesId?: string | null;
+      reuseExisting?: boolean;
     },
   ): Promise<Contract> {
-    const existingApproved = await getContractByDigest(
+    const { supersedesId: requestedSupersedesId, reuseExisting, ...contractInput } = input;
+    const existing = await getContractByDigest(
       db,
-      input.subject,
-      input.kind,
-      input.digest,
+      contractInput.subject,
+      contractInput.kind,
+      contractInput.digest,
       config,
     );
-    if (existingApproved?.status === "approved") {
-      return existingApproved;
+    if (
+      existing &&
+      (existing.status === "approved" ||
+        (reuseExisting && existing.status !== "rejected"))
+    ) {
+      return (await enrichContracts([existing]))[0]!;
     }
-    const staleId = await db.begin(async (tx) => {
-      const stale = await markSubjectStale(tx, input.subject, input.kind);
-      return stale;
+    const { staleId, supersedesId } = await db.begin(async (tx) => {
+      const stale = await markSubjectStale(tx, contractInput.subject, contractInput.kind);
+      const rejected = stale
+        ? null
+        : await latestRejectedContractId(tx, contractInput.subject, contractInput.kind);
+      return {
+        staleId: stale,
+        supersedesId: requestedSupersedesId ?? stale ?? rejected,
+      };
     });
     const id = await insertContract(db, {
-      ...input,
-      supersedesId: staleId,
+      ...contractInput,
+      supersedesId,
     });
     await recordAuditEvent(db, {
       actorSub: input.createdBy,
@@ -167,19 +240,25 @@ export function createContractService(options: ContractServiceOptions): Contract
         provenance: input.provenance,
         sourceRunId: input.sourceRunId,
         staleId,
+        supersedesId,
       },
     });
-    return (await getContractById(db, id, config))!;
+    return (await enrichContracts([(await getContractById(db, id, config))!]))[0]!;
   }
 
   return {
     async create(input, actor) {
       try {
         if (input.kind === "ui-mockup") {
-          const specId = input.specId ?? "";
+          const parsedSubject = input.subject ? parseUiSubject(input.subject) : null;
+          const specId = input.specId ?? parsedSubject?.specId ?? "";
           const spec = specId && suiteStore ? await suiteStore.getSpec(specId) : null;
-          const route = input.route ?? (spec ? routeForSpec(spec.metadata) : "index.html");
-          const subject = input.subject ?? uiSubject(specId, route);
+          if (specId && !spec) {
+            throw new ContractError(422, `No spec with id ${specId}`);
+          }
+          const route =
+            input.route ??
+            (spec ? routeForSpec(spec.metadata) : parsedSubject?.route ?? "index.html");
           const zip = decodeBase64(input.artifactBase64 ?? "");
           if (zip.byteLength > config.mockups.maxBytes) {
             throw new ContractError(413, "The mockup archive exceeds the size limit");
@@ -209,16 +288,52 @@ export function createContractService(options: ContractServiceOptions): Contract
             }
           }
           await writeMockupBundle(config.mockups.dir, inspected.digest, inspected.entries);
-          const contract = await createOne({
-            kind: "ui-mockup",
+          const subject = mockupSubject(inspected.digest);
+          const existing = await getContractByDigest(
+            db,
             subject,
-            digest: inspected.digest,
-            artifactRef: inspected.digest,
-            artifact: { ...manifest, warnings: inspected.warnings },
-            provenance: input.provenance,
-            sourceRunId: input.sourceRunId ?? null,
-            createdBy: actor,
-          });
+            "ui-mockup",
+            inspected.digest,
+            config,
+          );
+          const previousContractId =
+            specId !== "" ? await getContractIdForSpec(db, specId, route) : null;
+          let contract: Contract;
+          if (existing && existing.status !== "rejected") {
+            contract = (await enrichContracts([existing]))[0]!;
+          } else {
+            const supersedesId = !existing && previousContractId ? previousContractId : null;
+            contract = await createOne({
+              kind: "ui-mockup",
+              subject,
+              digest: inspected.digest,
+              artifactRef: inspected.digest,
+              artifact: { ...manifest, warnings: inspected.warnings },
+              provenance: input.provenance,
+              sourceRunId: input.sourceRunId ?? null,
+              createdBy: actor,
+              reuseExisting: true,
+              ...(supersedesId ? { supersedesId } : {}),
+            });
+          }
+          if (specId !== "") {
+            await upsertContractSpec(db, {
+              contractId: contract.id,
+              specId,
+              route,
+            });
+            await recordAuditEvent(db, {
+              actorSub: actor,
+              actorName: actor,
+              action: "contract.use",
+              subjectType: "contract",
+              subjectId: contract.id,
+              detail: { specId, route, digest: inspected.digest },
+            });
+            contract = (await enrichContracts([
+              (await getContractById(db, contract.id, config))!,
+            ]))[0]!;
+          }
           return [contract];
         }
 
@@ -284,25 +399,46 @@ export function createContractService(options: ContractServiceOptions): Contract
       }
     },
 
-    get(id) {
-      return getContractById(db, id, config);
+    async get(id) {
+      const contract = await getContractById(db, id, config);
+      return contract ? (await enrichContracts([contract]))[0]! : null;
     },
 
     async getBySubject(subject, kind) {
       const history = await listSubjectHistory(db, config, subject, kind);
-      return history[0] ?? null;
+      return history[0] ? (await enrichContracts([history[0]]))[0]! : null;
     },
 
-    list(filters = {}) {
-      return listContracts(db, config, filters);
+    async getForUiSpec(specId, route) {
+      const contractId = await getContractIdForSpec(db, specId, route);
+      if (contractId) {
+        const contract = await getContractById(db, contractId, config);
+        if (contract) {
+          return (await enrichContracts([contract]))[0]!;
+        }
+      }
+      const legacy = await listSubjectHistory(
+        db,
+        config,
+        uiSubject(specId, route),
+        "ui-mockup",
+      );
+      return legacy[0] ? (await enrichContracts([legacy[0]]))[0]! : null;
     },
 
-    history(subject, kind) {
-      return listSubjectHistory(db, config, subject, kind);
+    async list(filters = {}) {
+      return enrichContracts(await listContracts(db, config, filters));
+    },
+
+    async history(subject, kind) {
+      return enrichContracts(await listSubjectHistory(db, config, subject, kind));
     },
 
     async requestReview(id, actor) {
       const contract = await requireContract(id);
+      if (contract.status === "in_review" || contract.status === "approved") {
+        return requireEnrichedContract(id);
+      }
       if (contract.status !== "draft" && contract.status !== "rejected") {
         throw new ContractError(409, `Contract is ${contract.status} and cannot enter review`);
       }
@@ -315,7 +451,7 @@ export function createContractService(options: ContractServiceOptions): Contract
         subjectId: id,
         detail: { digest: contract.digest },
       });
-      return (await requireContract(id));
+      return requireEnrichedContract(id);
     },
 
     async approve(id, user, payload) {
@@ -436,7 +572,7 @@ export function createContractService(options: ContractServiceOptions): Contract
           diffStatus: diff.status,
         },
       });
-      return requireContract(contract.id);
+      return requireEnrichedContract(contract.id);
     },
 
     async reject(id, user, comment) {
@@ -471,14 +607,16 @@ export function createContractService(options: ContractServiceOptions): Contract
         subjectId: id,
         detail: { digest: contract.digest, comment },
       });
-      return requireContract(id);
+      return requireEnrichedContract(id);
     },
 
     async diff(id, againstId) {
       const contract = await requireContract(id);
       const previous = againstId
         ? await requireContract(againstId)
-        : await previousContract(db, config, contract.subject, contract.kind, contract.id);
+        : contract.supersedesId
+          ? await requireContract(contract.supersedesId)
+          : await previousContract(db, config, contract.subject, contract.kind, contract.id);
       return diffContractArtifacts(previous, contract);
     },
 
@@ -504,7 +642,7 @@ export function createContractService(options: ContractServiceOptions): Contract
     },
 
     async validateRetroactive(id, limit = 20, runIds) {
-      const contract = await requireContract(id);
+      const contract = await requireEnrichedContract(id);
       if (!suiteStore) {
         throw new ContractError(500, "Contract validation needs a suite store");
       }

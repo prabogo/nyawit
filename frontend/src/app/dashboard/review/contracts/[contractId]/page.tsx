@@ -112,12 +112,66 @@ export default async function ContractPage({
         ) : null}
       </div>
 
+      {contract.kind === "ui-mockup" && contract.usages.length > 0 ? (
+        <p className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">
+          Used by {contract.usages.length} spec(s):{" "}
+          {contract.usages.map((usage, index) => (
+            <span key={`${usage.specId}:${usage.route}`}>
+              {index > 0 ? ", " : ""}
+              <Link
+                href={`/dashboard/specs/${encodeURIComponent(usage.specId)}`}
+                className="font-mono text-primary-600 hover:underline dark:text-primary-400"
+              >
+                {usage.specId}
+              </Link>
+              {" "}
+              ({usage.route})
+            </span>
+          ))}
+        </p>
+      ) : null}
+
       {contract.warnings.length > 0 ? (
         <Card variant="default" className="mt-4">
           <CardBody className="space-y-1 pt-4 text-xs text-warning-700 dark:text-warning-300">
             {contract.warnings.map((warning) => (
               <p key={warning}>{warning}</p>
             ))}
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {contract.previousRejection ? (
+        <Card
+          variant="default"
+          className="mt-4 border-error-200 dark:border-error-900/50"
+        >
+          <CardBody className="space-y-2 pt-4 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="error">Previous version rejected</Badge>
+              <span className="text-neutral-500 dark:text-neutral-400">
+                {contract.previousRejection.reviewerName ??
+                  contract.previousRejection.reviewerSub ??
+                  "Unknown reviewer"}
+                {" · "}
+                {contract.previousRejection.createdAt
+                  ? new Date(contract.previousRejection.createdAt).toLocaleString()
+                  : "unknown time"}
+              </span>
+              {contract.supersedesId ? (
+                <Link
+                  href={`/dashboard/review/contracts/${encodeURIComponent(contract.supersedesId)}`}
+                  className="font-mono text-[11px] text-primary-600 hover:underline dark:text-primary-400"
+                >
+                  supersedes {contract.supersedesId.slice(0, 16)}…
+                </Link>
+              ) : null}
+            </div>
+            {contract.previousRejection.comment ? (
+              <p className="whitespace-pre-wrap text-neutral-700 dark:text-neutral-300">
+                {contract.previousRejection.comment}
+              </p>
+            ) : null}
           </CardBody>
         </Card>
       ) : null}

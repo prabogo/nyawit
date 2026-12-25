@@ -21,6 +21,7 @@ import type {
   SpecRef,
 } from "../src/lib/backend";
 import type { E2eFlowRef, E2eFlowRunRef } from "../src/lib/flow-api";
+import type { Contract } from "../src/lib/contracts-api";
 import type { TestCycle } from "../src/lib/test-cycle";
 
 
@@ -109,6 +110,33 @@ function cycle(overrides: Partial<TestCycle> = {}): TestCycle {
     completedAt: null,
     abandonedAt: null,
     definitionOfDone: { passed: false, checks: [] },
+    ...overrides,
+  };
+}
+
+function contract(overrides: Partial<Contract> = {}): Contract {
+  return {
+    id: "contract_1",
+    kind: "api-schema",
+    subject: "op:POST /checkout",
+    digest: "a".repeat(64),
+    artifact: {},
+    status: "in_review",
+    provenance: "authored",
+    sourceRunId: null,
+    supersedesId: null,
+    approvedDigest: null,
+    approvedAt: null,
+    approvedBy: null,
+    createdAt: null,
+    createdBy: null,
+    manifest: null,
+    warnings: [],
+    reviewUrl: "",
+    mockupUrl: null,
+    latestSignoff: null,
+    previousRejection: null,
+    usages: [],
     ...overrides,
   };
 }
@@ -417,6 +445,39 @@ describe("buildReviewQueue", () => {
     expect(buildReviewQueue([])).toEqual({ total: 0, groups: [] });
   });
 
+  it("counts contracts awaiting review before the cycle groups", () => {
+    const queue = buildReviewQueue(
+      [cycle({ id: "a", status: "complete", signedOff: false })],
+      [
+        contract({ id: "c1", status: "in_review" }),
+        contract({ id: "c2", status: "in_review" }),
+        contract({ id: "c3", status: "approved" }),
+      ],
+    );
+
+    expect(queue.total).toBe(3);
+    expect(queue.groups.map((group) => group.bucket)).toEqual([
+      "contracts",
+      "sign_off",
+    ]);
+    expect(queue.groups[0]).toEqual({
+      bucket: "contracts",
+      label: "Contracts awaiting review",
+      count: 2,
+      href: "/dashboard/review",
+    });
+  });
+
+  it("omits the contracts group when none await review", () => {
+    const queue = buildReviewQueue(
+      [cycle({ id: "a", status: "green_expected" })],
+      [contract({ id: "c1", status: "approved" })],
+    );
+
+    expect(queue.total).toBe(1);
+    expect(queue.groups.map((group) => group.bucket)).toEqual(["implement_green"]);
+  });
+
   it("feeds the dashboard snapshot", () => {
     const snapshot = buildDashboard(
       baseInput({
@@ -430,6 +491,21 @@ describe("buildReviewQueue", () => {
     expect(snapshot.review.total).toBe(2);
     expect(snapshot.review.groups.map((group) => group.bucket)).toEqual([
       "sign_off",
+      "implement_green",
+    ]);
+  });
+
+  it("includes contracts awaiting review in the dashboard snapshot", () => {
+    const snapshot = buildDashboard(
+      baseInput({
+        contracts: [contract({ id: "c1", status: "in_review" })],
+        testCycles: [cycle({ id: "a", status: "green_expected" })],
+      }),
+    );
+
+    expect(snapshot.review.total).toBe(2);
+    expect(snapshot.review.groups.map((group) => group.bucket)).toEqual([
+      "contracts",
       "implement_green",
     ]);
   });

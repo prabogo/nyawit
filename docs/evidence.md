@@ -98,5 +98,7 @@ POST /api/signoffs/:id/supersede          replace a sign-off (append-only)
 
 The dashboard surfaces the same thing: a run shows a trust banner, the policy
 checks, and a sign-off form; `/dashboard/signoffs` lists decisions. The MCP server
-exposes `get_run_evidence`; sign-off reading, recording and replacing stay human
-browser-session actions and are deliberately not exposed over MCP.
+exposes `get_run_evidence`; sign-off recording and replacing stay human
+browser-session actions and are deliberately not exposed over MCP. Contract reads
+surface only the latest contract decision summary (`latestSignoff`, and
+`previousRejection` on the next revision) so an agent can act on a rejection note.

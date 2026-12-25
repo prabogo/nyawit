@@ -9,6 +9,7 @@ import {
 } from "@/lib/backend";
 import { fetchE2eFlows, fetchE2eFlowRuns } from "@/lib/flow-api";
 import { fetchTestCycles } from "@/lib/test-cycle-api";
+import { fetchContracts } from "@/lib/contracts-api";
 import {
   buildDashboard,
   formatPassRate,
@@ -59,6 +60,7 @@ export default async function DashboardPage() {
     flows,
     flowRuns,
     testCycles,
+    contracts,
     runner,
   ] = await Promise.all([
     fetchSuites(session.accessToken),
@@ -67,6 +69,7 @@ export default async function DashboardPage() {
     fetchE2eFlows(session.accessToken),
     fetchE2eFlowRuns(session.accessToken, { limit: 500 }),
     fetchTestCycles(session.accessToken, { limit: 200 }),
+    fetchContracts(session.accessToken, { limit: 200 }),
     fetchRunnerStatus(session.accessToken),
   ]);
 
@@ -77,6 +80,7 @@ export default async function DashboardPage() {
     flows: flows.ok ? flows.data : [],
     flowRuns: flowRuns.ok ? flowRuns.data : [],
     testCycles: testCycles.ok ? testCycles.data : [],
+    contracts: contracts.ok ? contracts.data : [],
     runnerConfigured: runner.ok ? runner.data.runnerConfigured : false,
   });
 
@@ -214,14 +218,14 @@ export default async function DashboardPage() {
             >
               {snapshot.review.total === 0
                 ? "Nothing waiting"
-                : `${snapshot.review.total} ${snapshot.review.total === 1 ? "cycle" : "cycles"} waiting →`}
+                : `${snapshot.review.total} ${snapshot.review.total === 1 ? "item" : "items"} waiting →`}
             </Link>
           </div>
         </CardHeader>
         <CardBody>
           {snapshot.review.groups.length === 0 ? (
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              No test cycles are waiting for review.
+              No contracts or test cycles are waiting for review.
             </p>
           ) : (
             <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -362,6 +366,7 @@ const REVIEW_GROUP_VARIANT: Record<
   implement_green: "info",
   refactor: "info",
   write_red: "error",
+  contracts: "info",
 };
 
 function reviewGroupVariant(

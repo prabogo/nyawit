@@ -222,6 +222,13 @@ export function SpecForm({
               <pre className="overflow-x-auto rounded bg-info-100 px-2 py-1 font-mono text-[11px] leading-4 text-info-900 dark:bg-info-900/30 dark:text-info-100">
                 {`import { test, expect, env } from "../qa/fixture"\n\nqa.goto(env("KEY")) // resolves the KEY for this run`}
               </pre>
+              <p>
+                To upload a file from the library, copy its ID from the Files page
+                and pass it to <code className="font-mono">qa.uploadAsset</code>:
+              </p>
+              <pre className="overflow-x-auto rounded bg-info-100 px-2 py-1 font-mono text-[11px] leading-4 text-info-900 dark:bg-info-900/30 dark:text-info-100">
+                {`await qa.uploadAsset('input[type="file"]', "asset_...")`}
+              </pre>
             </div>
           }
         />

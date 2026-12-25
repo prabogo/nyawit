@@ -68,6 +68,20 @@ export type GraphqlContractArtifact = {
 
 export type ContractArtifact = DesignManifest | ApiSchemaPair | GraphqlContractArtifact;
 
+export type ContractSignoff = {
+  id: string;
+  decision: "approved" | "rejected" | "needs_work";
+  comment: string | null;
+  reviewerSub: string | null;
+  reviewerName: string | null;
+  createdAt: string;
+};
+
+export type ContractUsage = {
+  specId: string;
+  route: string;
+};
+
 export type Contract = {
   id: string;
   kind: ContractKind;
@@ -89,6 +103,9 @@ export type Contract = {
   warnings: string[];
   reviewUrl: string;
   mockupUrl: string | null;
+  latestSignoff: ContractSignoff | null;
+  previousRejection: ContractSignoff | null;
+  usages: ContractUsage[];
 };
 
 export type ContractShot = {
@@ -151,6 +168,28 @@ export function isContractVerdict(value: string): value is ContractVerdict {
 
 export function uiSubject(specId: string, route: string): string {
   return `spec:${specId}:${route}`;
+}
+
+export function mockupSubject(digest: string): string {
+  return `mockup:${digest}`;
+}
+
+export function parseUiSubject(subject: string): {
+  specId: string;
+  route: string;
+} | null {
+  if (!subject.startsWith("spec:")) {
+    return null;
+  }
+  const rest = subject.slice(5);
+  const separator = rest.indexOf(":");
+  if (separator <= 0 || separator === rest.length - 1) {
+    return null;
+  }
+  return {
+    specId: rest.slice(0, separator),
+    route: rest.slice(separator + 1),
+  };
 }
 
 export function operationSubject(method: string, path: string): string {

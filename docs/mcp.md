@@ -90,7 +90,14 @@ The recommended agent loop is:
 
 A new contract upload after approval needs a fresh review; editing an approved
 contract in place is a violation. `list_contracts` and `get_contract_diff` help
-inspect history and breaking changes. See [`contracts.md`](contracts.md).
+inspect history and breaking changes. Every contract response includes
+`latestSignoff` (decision, comment, reviewer, timestamp) and `previousRejection`.
+When a contract is `rejected`, read `latestSignoff.comment`, fix the artifact and
+upload a new version; `create_contract` links the rejected row via `supersedesId`
+and returns the note in `previousRejection` for the next reference. UI mockups are
+shared by bundle digest (`mockup:<digest>`): uploading the same zip for several
+specs reuses one contract and links each spec/route to it, so a single human
+approval covers all of them. See [`contracts.md`](contracts.md).
 
 `verify_change` takes `commit` and/or `diff` (plus optional `files`, `specs`,
 `flows`, `environment`, `env` and `baseUrl`; `specs`/`flows` also let an agent
@@ -150,8 +157,10 @@ session id to resume and no SSE stream to keep open.
 
 Destructive cleanup and admin operations (deletes, cancels, run history
 listings, runner status, cycle administration, sign-off) are intentionally not
-exposed over MCP. Use the dashboard or REST API for those. Sign-off and contract
-approval/rejection are human decisions and are not exposed over MCP at all.
+exposed over MCP. Use the dashboard or REST API for those. Sign-off writes and
+contract approval/rejection actions are human decisions and are not exposed over
+MCP at all; contract reads expose only the latest decision summary and the
+previous rejection note.
 
 `create_scenario` is the intended way to build a UI test: send an ordered
 `steps` array (`action`, `strategy`, `target`, `value`, `present`) and the portal

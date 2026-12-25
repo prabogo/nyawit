@@ -214,7 +214,9 @@ export function createPortalMcpServer(deps: PortalMcpDeps): McpServer {
         "the red-green-refactor cycle, and returns verdicts, evidence digests, " +
         "any failing HTTP call, definitionOfDone and the next action. Before " +
         "implementing, create the blueprint contract, request review and stop: " +
-        "approval is human-only and approve_contract is not an MCP tool. Repeat " +
+        "approval is human-only and approve_contract is not an MCP tool. UI mockups " +
+        "are shared by bundle digest, so one contract/approval covers every spec " +
+        "using that bundle. Repeat " +
         "verify_change until the verdict is met and definitionOfDone.passed is " +
         "true; do not stop at green when refactor is required. Use run_spec/" +
         "run_flow only for ad-hoc runs, and get_run/" +
@@ -1005,11 +1007,15 @@ export function createPortalMcpServer(deps: PortalMcpDeps): McpServer {
       title: "Create a contract",
       description:
         "Upload a contract artifact as a draft. UI specs upload a base64 mockup zip; " +
-        "API specs upload a request/response JSON Schema document. A human must " +
-        "approve it in the portal; approval is not available over MCP.",
+        "API specs upload a request/response JSON Schema document. UI mockups are " +
+        "shared per bundle digest: uploading the same zip for several specs reuses one " +
+        "contract and links every spec to it, so one human approval covers all of " +
+        "them. When this revision supersedes a rejected contract, the response links " +
+        "it via supersedesId and carries the reviewer note in previousRejection. A " +
+        "human must approve it in the portal; approval is not available over MCP.",
       inputSchema: {
         kind: z.enum(["ui-mockup", "api-schema", "graphql-schema"]),
-        subject: z.string().optional().describe("Subject, e.g. op:POST /checkout or spec:<id>:<route>"),
+        subject: z.string().optional().describe("Subject, e.g. op:POST /checkout; UI mockups canonicalise to mockup:<digest>"),
         specId: z.string().optional().describe("Spec id for a ui-mockup contract"),
         route: z.string().optional().describe("Route path for a ui-mockup contract"),
         provenance: z.enum(["authored", "derived", "imported"]).optional(),
@@ -1067,7 +1073,9 @@ export function createPortalMcpServer(deps: PortalMcpDeps): McpServer {
     {
       title: "Get a contract",
       description:
-        "Read a contract and its status. Check status: approved and approved_digest " +
+        "Read a contract, its status, latestSignoff (the reviewer decision and " +
+        "comment, including a rejection note) and previousRejection (the rejection " +
+        "that prompted this revision). Check status: approved and approved_digest " +
         "before implementing; approval cannot be granted over MCP.",
       inputSchema: {
         contract: z.string().min(1).describe("Contract id"),
@@ -1093,7 +1101,9 @@ export function createPortalMcpServer(deps: PortalMcpDeps): McpServer {
     "list_contracts",
     {
       title: "List contracts",
-      description: "List contracts by kind, status or subject.",
+      description:
+        "List contracts by kind, status or subject, each with its latestSignoff " +
+        "and previousRejection.",
       inputSchema: {
         kind: z.enum(["ui-mockup", "api-schema", "graphql-schema"]).optional(),
         status: z.enum(["draft", "in_review", "approved", "rejected", "stale"]).optional(),
@@ -1125,8 +1135,9 @@ export function createPortalMcpServer(deps: PortalMcpDeps): McpServer {
     {
       title: "Get contract diff",
       description:
-        "Compare a contract with the previously approved contract and classify changes " +
-        "as breaking or non-breaking.",
+        "Compare a contract with the contract it supersedes (including a rejected " +
+        "revision) or the previously approved contract, and classify changes as " +
+        "breaking or non-breaking.",
       inputSchema: {
         contract: z.string().min(1).describe("Contract id"),
         against: z.string().optional().describe("Optional previous contract id"),

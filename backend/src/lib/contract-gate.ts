@@ -6,7 +6,6 @@ import {
   operationSubject,
   routeForSpec,
   selectorsForScenario,
-  uiSubject,
   type Contract,
   type ContractVerdict,
   type ContractViolation,
@@ -26,7 +25,7 @@ export type ContractGateResult = {
 };
 
 export type ContractGateDeps = {
-  contracts: Pick<ContractService, "getBySubject" | "validateRun">;
+  contracts: Pick<ContractService, "getBySubject" | "getForUiSpec" | "validateRun">;
   mockupPublicUrl: string;
 };
 
@@ -88,8 +87,7 @@ export async function evaluateContractGate(
 
   if (kind === "ui-mockup") {
     const route = routeForSpec(spec.metadata);
-    const subject = uiSubject(spec.id, route);
-    const contract = await deps.contracts.getBySubject(subject, "ui-mockup");
+    const contract = await deps.contracts.getForUiSpec(spec.id, route);
     if (!contract || contract.status !== "approved") {
       return {
         ...base,

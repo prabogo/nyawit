@@ -48,9 +48,11 @@ cd frontend && bun test && bunx tsc --noEmit && bun run lint && npx next build
   (seeded Dev, Staging, Prod); `008_test_cycles.sql` holds the
   red-green-refactor ledger; `009_secret_keys.sql` holds wrapped per-suite and
   per-flow DEKs; `010_contracts.sql` holds contracts, contract shots and
-  evaluations, and extends sign-off targets to contracts. Add columns by editing
-  the table's `CREATE TABLE` rather than adding `ALTER TABLE` migrations. Store
-  tests skip without `TEST_DATABASE_URL`.
+  evaluations, and extends sign-off targets to contracts;
+  `013_shared_mockup_contracts.sql` adds `contract_specs` (shared mockup bundle
+  usages per spec/route) and merges duplicate per-spec mockup contracts. Add
+  columns by editing the table's `CREATE TABLE` rather than adding `ALTER TABLE`
+  migrations. Store tests skip without `TEST_DATABASE_URL`.
 - Runner and desktop code is type-checked through their own `tsconfig.json`
   (`make typecheck`); Bun still bundles `runner/server.ts` for the image.
 - UI copy is locked by tests (`ui-render`, `env-editor`, `suite`, `flows`).
@@ -61,10 +63,12 @@ cd frontend && bun test && bunx tsc --noEmit && bun run lint && npx next build
   verification is covered by `backend/tests/change-verification.test.ts`.
 - Flake score and quarantine behaviour is covered by
   `backend/tests/flake.test.ts` and `frontend/tests/flake.test.ts`.
-- Contract lifecycle, ingest, validation, diffs and gates are covered by
-  `backend/tests/contracts.test.ts` and `frontend/tests/contracts.test.ts`;
-  contract modules follow `backend/src/lib/contract-*.ts` and the mockup origin
-  is `backend/src/lib/mockup-app.ts`.
+- Contract lifecycle, ingest, validation, diffs, rejection feedback and gates
+  are covered by `backend/tests/contracts.test.ts`,
+  `backend/tests/contract-feedback.test.ts`, `backend/tests/mcp-tools.test.ts`
+  and `frontend/tests/contracts.test.ts`; contract modules follow
+  `backend/src/lib/contract-*.ts` and the mockup origin is
+  `backend/src/lib/mockup-app.ts`.
 
 ## Frontend rules
 

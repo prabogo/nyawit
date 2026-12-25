@@ -107,8 +107,10 @@ actions. Details: [`test-cycles.md`](test-cycles.md).
 ## Contracts
 
 UI mockup bundles and API schemas are frozen by human approval before implementation
-and checked by the per-kind gate. Mockups are served from a dedicated origin with a
-sandboxed CSP; API schemas validate the full `HttpCall` bodies already captured per
+and checked by the per-kind gate. UI mockup contracts are shared by bundle digest
+(`mockup:<digest>`) and linked to specs/routes in `contract_specs`, so one approval
+covers every spec using that bundle. Mockups are served from a dedicated origin with
+a sandboxed CSP; API schemas validate the full `HttpCall` bodies already captured per
 run. Details: [`contracts.md`](contracts.md).
 
 ## Flake intelligence
@@ -229,7 +231,7 @@ Two Authentik behaviours are easy to trip over, and both are handled in
         ├── lib/mcp-server.ts        # MCP tools over the same stores/run services
         ├── lib/change-verification.ts # commit/diff → touched specs/flows → one-call verification
         ├── lib/contract-model.ts   # contract kinds, statuses, verdicts, subjects
-        ├── lib/contract-service.ts # create/review/approve/reject/validate
+        ├── lib/contract-service.ts # create/review/approve/reject/feedback/validate
         ├── lib/contract-gate.ts    # per-kind gate verdicts
         ├── lib/contract-validator.ts # JSON Schema validation over HttpCall
         ├── lib/contract-diff.ts    # breaking/non-breaking classification

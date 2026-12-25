@@ -13,6 +13,7 @@ import {
   type ContractProvenance,
   type ContractShot,
   type ContractStatus,
+  type ContractUsage,
   type ContractVerdict,
   type ContractViolation,
   type DesignManifest,
@@ -152,6 +153,9 @@ function toContract(row: ContractRow, config: ContractConfig): Contract {
     warnings: warningsOf(row.artifact),
     reviewUrl: `${config.portalPublicUrl.replace(/\/+$/, "")}/dashboard/review/contracts/${row.node_id}`,
     mockupUrl: mockupUrlFor(kind, row.digest, config),
+    latestSignoff: null,
+    previousRejection: null,
+    usages: [],
   };
 }
 
@@ -259,6 +263,60 @@ export async function listContracts(
   return rows.map((row) => toContract(row, config));
 }
 
+export async function getContractIdForSpec(
+  db: Database,
+  specId: string,
+  route: string,
+): Promise<string | null> {
+  const rows = await db<{ contract_id: string }[]>`
+    SELECT cs.contract_id
+    FROM ${db("contract_specs")} AS cs
+    JOIN ${db("contracts")} AS c ON c.node_id = cs.contract_id
+    WHERE cs.spec_id = ${specId}
+      AND cs.route = ${route}
+      AND c.kind = 'ui-mockup'
+    LIMIT 1
+  `;
+  return rows[0]?.contract_id ?? null;
+}
+
+export async function upsertContractSpec(
+  db: Database,
+  input: { contractId: string; specId: string; route: string },
+): Promise<void> {
+  const id = `cspec_${crypto.randomUUID()}`;
+  await db`
+    INSERT INTO ${db("contract_specs")} (node_id, contract_id, spec_id, route)
+    VALUES (${id}, ${input.contractId}, ${input.specId}, ${input.route})
+    ON CONFLICT (spec_id, route)
+    DO UPDATE SET contract_id = EXCLUDED.contract_id
+  `;
+}
+
+export async function listContractUsages(
+  db: Database,
+  contractIds: readonly string[],
+): Promise<Map<string, ContractUsage[]>> {
+  const usages = new Map<string, ContractUsage[]>();
+  if (contractIds.length === 0) {
+    return usages;
+  }
+  const rows = await db<{ contract_id: string; spec_id: string; route: string }[]>`
+    SELECT contract_id, spec_id, route
+    FROM ${db("contract_specs")}
+    WHERE contract_id IN (
+      SELECT jsonb_array_elements_text(${jsonbParam(contractIds)}::text::jsonb)
+    )
+    ORDER BY spec_id, route
+  `;
+  for (const row of rows) {
+    const list = usages.get(row.contract_id) ?? [];
+    list.push({ specId: row.spec_id, route: row.route });
+    usages.set(row.contract_id, list);
+  }
+  return usages;
+}
+
 export async function listSubjectHistory(
   db: Database,
   config: ContractConfig,
@@ -302,6 +360,21 @@ export async function markSubjectStale(
     SET status = 'stale'
     WHERE subject = ${subject} AND kind = ${kind} AND status = 'approved'
     RETURNING node_id
+  `;
+  return rows[0]?.node_id ?? null;
+}
+
+export async function latestRejectedContractId(
+  db: Database,
+  subject: string,
+  kind: ContractKind,
+): Promise<string | null> {
+  const rows = await db<{ node_id: string }[]>`
+    SELECT node_id
+    FROM ${db("contracts")}
+    WHERE subject = ${subject} AND kind = ${kind} AND status = 'rejected'
+    ORDER BY created_at DESC
+    LIMIT 1
   `;
   return rows[0]?.node_id ?? null;
 }

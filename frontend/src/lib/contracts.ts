@@ -321,7 +321,7 @@ function operationSubjectForMetadata(metadata: Record<string, unknown>): string 
 }
 
 export function contractsForSpec<
-  T extends Pick<Contract, "subject">,
+  T extends Pick<Contract, "subject"> & { usages?: Contract["usages"] },
 >(
   contracts: readonly T[],
   spec: { id: string; metadata?: Record<string, unknown> },
@@ -330,6 +330,9 @@ export function contractsForSpec<
   const operation = operationSubjectForMetadata(spec.metadata ?? {});
   return contracts.filter((contract) => {
     if (contract.subject.startsWith(prefix)) {
+      return true;
+    }
+    if (contract.usages?.some((usage) => usage.specId === spec.id)) {
       return true;
     }
     return operation !== null && contract.subject === operation;

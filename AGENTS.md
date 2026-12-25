@@ -38,5 +38,9 @@ make test       # backend + frontend tests
   `backend/src/routes/contracts.ts` and the dedicated mockup origin in
   `backend/src/lib/mockup-app.ts` (port `MOCKUP_PORT`, default `8081`).
 - Contract approval and rejection are human browser-session actions; they are
-  deliberately not exposed over MCP. Mockup bundles are untrusted input served
-  with a sandboxed CSP and never from the portal origin.
+  deliberately not exposed over MCP. Contract reads return `latestSignoff` and
+  `previousRejection` so an agent can act on the reviewer's rejection note.
+  UI mockup contracts are shared by bundle digest (`mockup:<digest>`) and linked
+  to specs/routes through `contract_specs`, so one approval covers every spec on
+  that bundle. Mockup bundles are untrusted input served with a sandboxed CSP and
+  never from the portal origin.
