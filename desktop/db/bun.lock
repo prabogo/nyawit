@@ -5,7 +5,7 @@
     "": {
       "name": "@nyawit/desktop-db",
       "dependencies": {
-        "@electric-sql/pglite": "^0.6.1",
+        "@electric-sql/pglite": "^0.6.4",
         "@electric-sql/pglite-socket": "^0.3.1",
       },
       "devDependencies": {
@@ -15,7 +15,7 @@
     },
   },
   "packages": {
-    "@electric-sql/pglite": ["@electric-sql/pglite@0.6.1", "", {}, "sha512-vdKk6mgzw8uqouCyPa20eNhPafF1OI5LXTvdWBj2plJhDHT2j5ohDdVdZUClJrWwU5MZZB018z68qZec/JmjRw=="],
+    "@electric-sql/pglite": ["@electric-sql/pglite@0.6.4", "", {}, "sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ=="],
 
     "@electric-sql/pglite-age": ["@electric-sql/pglite-age@0.1.1", "", { "peerDependencies": { "@electric-sql/pglite": "0.6.1" } }, "sha512-Atxqgop0vWLYw/K5rtHXKg8oKiPpNbe0PzNYD8Tk23BOyo9hVIgYRDMmeI2SJRZBO3KWS/Sx2ueW2Yvwn3yKFg=="],
 
