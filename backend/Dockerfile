@@ -1,11 +1,11 @@
-FROM oven/bun:1.4-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS deps
+FROM oven/bun:1.5-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS deps
 WORKDIR /app
 
 # Manifests first so this layer stays cached while source changes.
 COPY package.json bun.lock* ./
 RUN bun install --frozen-lockfile --production
 
-FROM oven/bun:1.4-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS runner
+FROM oven/bun:1.5-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
