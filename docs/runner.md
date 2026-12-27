@@ -227,7 +227,11 @@ screenshots for those surfaces):
 * the runner returns them as base64 with the run, and the portal writes them to
   content-addressed object storage (`SCREENSHOTS_DIR`) while keeping metadata,
   `storage_path` and `sha256` in `run_screenshots`; the portal serves each image
-  separately at `GET /api/runs/:id/screenshots/:screenshotId`.
+  separately at `GET /api/runs/:id/screenshots/:screenshotId`;
+* the portal renders them as a gallery, and clicking a frame opens an in-page
+  viewer with the caption and counter, previous/next buttons, a thumbnail strip
+  when there is more than one frame, and Escape/arrow-key navigation. Each frame
+  still links to the full image so it can be opened in its own tab.
 
 The cap (default 160 images, 60 MB per run) keeps a runaway spec from filling
 the disk; a failure frame is never dropped for the cap. Traces have their own
@@ -455,8 +459,10 @@ started-date-range filters. `?suite=` and `?spec=` scope the view.
 **`/dashboard/runs/:runId`** — one full report.
 
 The report shows, per test: state, duration, the failure message and stack,
-**every HTTP call it made** (method, URL, status, duration, headers and full
-request/response bodies), the browser **console and page errors**, and any
+**visual evidence** screenshots in a gallery with an in-page viewer (previous/next
+controls, bottom thumbnail navigation and keyboard support when there are several
+frames), **every HTTP call it made** (method, URL, status, duration, headers and
+full request/response bodies), the browser **console and page errors**, and any
 **retained Playwright trace**. Full bodies are stored in the evidence bundle; the
 portal only truncates them for display. The trace opens in an embedded timeline
 and can be downloaded for the official Playwright trace viewer. That is the thing

@@ -924,6 +924,25 @@ describe("screenshot evidence", () => {
     expect(html).toContain('loading="lazy"');
   });
 
+  it("labels multiple screenshots for in-page viewer navigation", () => {
+    const second = {
+      ...shot,
+      id: "shot2",
+      phase: "failure" as const,
+      command: null,
+      ordinal: 1,
+    };
+    const html = renderToStaticMarkup(
+      <ScreenshotGallery runId="run-1" screenshots={[shot, second]} />,
+    );
+
+    expect(html).toContain("Screenshots (2)");
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toContain("1/2");
+    expect(html).toContain("2/2");
+    expect(html).toContain("At the failure");
+  });
+
   it("renders nothing when a run captured no screenshots", () => {
     expect(
       renderToStaticMarkup(<ScreenshotGallery runId="run-1" screenshots={[]} />),
